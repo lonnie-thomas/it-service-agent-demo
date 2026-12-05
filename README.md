@@ -6,7 +6,7 @@ A reference implementation of an artificial intelligence (AI) agent that reads a
 >
 > **About:** Built by Lonnie Thomas, enterprise IT leader. This is a portfolio demonstration of control design for agentic AI. It is not a product, and it makes no certification or compliance claim.
 
-**Contents:** [Why this exists](#why-this-exists) · [Who it's for and real-world uses](#who-its-for-and-real-world-uses) · [What it does and doesn't prove](#what-it-does-and-doesnt-prove) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Related work](#related-work) · [Contributing and security](#contributing-and-security)
+**Contents:** [Why this exists](#why-this-exists) · [Who it's for and real-world uses](#who-its-for-and-real-world-uses) · [What it does and doesn't prove](#what-it-does-and-doesnt-prove) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Related work](#related-work) · [Post-quantum migration](PQC_MIGRATION.md) · [Contributing and security](#contributing-and-security)
 
 ## Why this exists
 
@@ -16,8 +16,8 @@ Most "AI agent" demos show capability. Information technology (IT) leaders, incl
 |---|---|
 | Can the model run something we never approved? | Allowlist enforced twice (agent **and** executor); unlisted actions are denied by default |
 | Can a ticket talk the agent into it (prompt injection)? | Ticket text is data; actions must come from a pinned runbook template, be in scope, and be approved by a human |
-| Who approved what, and can they fake it? | Signed, time-boxed, single-use approvals bound to the Secure Hash Algorithm 256-bit (SHA-256) digest of the exact plan; separation of duties |
-| Can someone rewrite the history? | Append-only JSON Lines log with a SHA-256 hash chain; optional external anchor; execution fails closed if the chain is broken |
+| Who approved what, and can they fake it? | Signed, time-boxed, single-use approvals bound to the Secure Hash Algorithm 384-bit (SHA-384) digest of the exact plan; separation of duties |
+| Can someone rewrite the history? | Append-only JSON Lines log with a SHA-384 hash chain; optional external anchor; execution fails closed if the chain is broken |
 | Will it tell us it fixed something when it did not? | Success is derived from executor result **plus** an independent post-condition check, never from model text |
 
 ## Who it's for and real-world uses
@@ -52,7 +52,7 @@ Most "AI agent" demos show capability. Information technology (IT) leaders, incl
 ```mermaid
 flowchart LR
     T[Ticket<br/>JSON or Markdown<br/>UNTRUSTED] --> S[Sanitizer<br/>hidden-text + injection flags<br/>secret redaction]
-    S --> R[Runbook retrieval<br/>section-level citations<br/>SHA-256 manifest check]
+    S --> R[Runbook retrieval<br/>section-level citations<br/>SHA-384 manifest check]
     R --> P{{Plan provider<br/>mock rules by default<br/>or Azure OpenAI / OpenAI}}
     P --> V[Plan validator<br/>allowlist + ticket scope +<br/>grounded in cited runbook template]
     V --> PL[Plan + plan digest<br/>shown to human with citations and flags]
@@ -144,7 +144,7 @@ itsa verify-log                                                               # 
 ## Design principles
 
 1. **Human in the loop for every state change.** Read-only checks may run; anything that changes state needs a valid approval. No auto-execute path exists in the code.
-2. **Approvals are evidence, not flags.** Signed (HMAC-SHA256 in the demo), bound to the plan digest, time-boxed (default 15 minutes, hard cap 60), single use (consumed *before* execution), role-limited (`low` / `medium` / `high` clearance), and never self-approved.
+2. **Approvals are evidence, not flags.** Signed (HMAC-SHA384 in the demo; CNSA 2.0-aligned), bound to the plan digest, time-boxed (default 15 minutes, hard cap 60), single use (consumed *before* execution), role-limited (`low` / `medium` / `high` clearance), and never self-approved.
 3. **Deny by default, enforce twice.** The allowlist lives in `policy.py` and is re-checked inside the executor. Parameters are validated (user pattern, protected accounts, approved groups and services only).
 4. **Ground every action.** An action is accepted only if it is an `ACTION` template in a runbook section that was retrieved for this ticket, with matching parameter keys. The citation (file, section, line range, section hash) travels with the action into the approval screen and the log.
 5. **Treat model output as untrusted input.** The provider interface returns *proposals*; hostile or hallucinated output is dropped and logged, not executed.
@@ -181,7 +181,7 @@ These are **integration points**, not implemented features. The demo simulates t
 | Demo component | Microsoft / ITSM integration point |
 |---|---|
 | Approver registry and role clearance (`approvals.py`) | **Microsoft Entra ID** groups and app roles; approver sign-in protected by **Conditional Access** (phishing-resistant multifactor authentication, compliant device); **Privileged Identity Management** for just-in-time approver rights |
-| Approval signature (HMAC) | An approval service outside the agent's trust boundary, using asymmetric signing (for example keys in **Azure Key Vault**) and an Entra ID-authenticated approver; or an approval record in ServiceNow / Power Automate |
+| Approval signature (HMAC-SHA384) | An approval service outside the agent's trust boundary, using post-quantum asymmetric signing such as **ML-DSA** (for example keys in **Azure Key Vault**) and an Entra ID-authenticated approver; or an approval record in ServiceNow / Power Automate |
 | `OpenAICompatibleProvider` | **Azure OpenAI Service** deployment; use managed identity / Entra ID tokens instead of keys, private endpoint, content filtering, and data-processing terms appropriate to your tenant |
 | Executor identity | A dedicated **workload identity / managed identity** per action class with only the Graph or Azure RBAC permissions that action needs (the allowlist is the code-level mirror of that least privilege) |
 | Audit log (`audit.py`) | Ship JSONL to **Azure Monitor / Log Analytics** (Logs Ingestion API) and **Microsoft Sentinel**; analytics rules on `approval.rejected`, `injection.flagged`, `provider.error`; store the `anchor()` checkpoint in immutable (WORM) Blob storage |
@@ -193,7 +193,7 @@ These are **integration points**, not implemented features. The demo simulates t
 
 ```
 src/it_service_agent/   agent, approvals, audit, executor, llm providers, policy, retrieval, sanitizer, CLI
-runbooks/               sample synthetic runbooks + MANIFEST.sha256 (pinned hashes)
+runbooks/               sample synthetic runbooks + MANIFEST.sha384 (pinned hashes)
 examples/               sample tickets, demo approver registry (synthetic keys)
 tests/                  pytest suite (offline)
 scripts/demo.sh         end-to-end demo
@@ -271,7 +271,7 @@ Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). To
 
 ## Acronyms
 
-AI: artificial intelligence. CI: continuous integration. CIO: chief information officer. IT: information technology. ITSM: IT service management. LLM: large language model. M&A: mergers and acquisitions. SOX: Sarbanes-Oxley Act. OWASP: Open Worldwide Application Security Project. NIST AI RMF: National Institute of Standards and Technology Artificial Intelligence Risk Management Framework. STRIDE: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege. SHA-256: Secure Hash Algorithm, 256-bit. HMAC: Hash-based Message Authentication Code. JSON: JavaScript Object Notation. JSONL: JSON Lines (one JSON object per line). CLI: command line interface. Entra ID: Microsoft's cloud identity service. PIM: Privileged Identity Management. WORM: write once, read many. MIT: the MIT open-source license.
+AI: artificial intelligence. CI: continuous integration. CIO: chief information officer. IT: information technology. ITSM: IT service management. LLM: large language model. M&A: mergers and acquisitions. SOX: Sarbanes-Oxley Act. OWASP: Open Worldwide Application Security Project. NIST AI RMF: National Institute of Standards and Technology Artificial Intelligence Risk Management Framework. STRIDE: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege. SHA-384: Secure Hash Algorithm, 384-bit (CNSA 2.0). HMAC: Hash-based Message Authentication Code (HMAC-SHA384). JSON: JavaScript Object Notation. JSONL: JSON Lines (one JSON object per line). CLI: command line interface. Entra ID: Microsoft's cloud identity service. PIM: Privileged Identity Management. WORM: write once, read many. MIT: the MIT open-source license.
 
 ## License
 

@@ -19,7 +19,7 @@ make test        # expect all tests to pass
 make demo        # optional end-to-end walk-through
 ```
 
-If you change a runbook in `runbooks/`, review the change carefully and then re-pin the hashes with `make manifest`. The agent refuses to load runbooks that do not match `runbooks/MANIFEST.sha256`.
+If you change a runbook in `runbooks/`, review the change carefully and then re-pin the hashes with `make manifest`. The agent refuses to load runbooks that do not match `runbooks/MANIFEST.sha384`.
 
 ## Pull requests
 

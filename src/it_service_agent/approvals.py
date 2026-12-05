@@ -1,18 +1,20 @@
 """Human approval gate: signed, time-boxed, single-use approvals bound to one exact plan.
 
-DEMO CAVEAT: signatures are HMAC-SHA256 with per-approver keys held in a local registry file.
-That is symmetric, so whoever can verify can also forge. In production the approval would be
-issued by a service OUTSIDE the agent's trust boundary (for example an Entra ID-authenticated
-approval app or ServiceNow approval record) and signed asymmetrically. See THREAT_MODEL.md.
+DEMO CAVEAT: signatures are HMAC-SHA384 with per-approver keys held in a local registry file.
+HMAC-SHA384 is the CNSA 2.0-aligned MAC for this demo (post-quantum-ready symmetric crypto).
+That is still symmetric, so whoever can verify can also forge. In production the approval would
+be issued by a service OUTSIDE the agent's trust boundary (for example an Entra ID-authenticated
+approval app or ServiceNow approval record) and signed with a post-quantum public-key algorithm
+such as ML-DSA (FIPS 204). See THREAT_MODEL.md and PQC_MIGRATION.md.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import secrets
 from dataclasses import dataclass, field
 from datetime import timedelta
-from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ from .util import Clock, canonical_json, fmt_iso, parse_iso
 SIGNED_FIELDS = ("approval_id", "plan_digest", "ticket_id", "approver", "issued_at", "expires_at", "nonce")
 MAX_TTL_SECONDS = 3600
 DEFAULT_TTL_SECONDS = 900
+SIGNATURE_ALG = "HMAC-SHA384"
 
 
 @dataclass
@@ -54,7 +57,7 @@ class ApproverRegistry:
 
 def _sign(key: bytes, fields: dict[str, Any]) -> str:
     payload = canonical_json({k: fields[k] for k in SIGNED_FIELDS})
-    return hmac.new(key, payload, sha256).hexdigest()
+    return hmac.new(key, payload, hashlib.sha384).hexdigest()
 
 
 @dataclass

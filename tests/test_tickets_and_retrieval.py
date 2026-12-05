@@ -21,7 +21,7 @@ def test_retrieval_cites_file_and_section(env):
     refs = {(c.file, c.section) for c in plan.citations}
     assert ("account-lockout.md", "Remediation") in refs
     for c in plan.citations:
-        assert c.file.endswith(".md") and c.section and c.start_line < c.end_line and len(c.section_sha256) == 64
+        assert c.file.endswith(".md") and c.section and c.start_line < c.end_line and len(c.section_digest) == 96
     for a in plan.actions:  # every action carries the citation of the section it came from
         assert a.citation.file == "account-lockout.md" and a.citation.section == "Remediation"
 

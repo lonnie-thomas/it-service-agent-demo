@@ -79,7 +79,7 @@ class ITServiceAgent:
     # ---------------------------------------------------------------- triage (read-only)
     def triage(self, ticket: Ticket) -> Plan:
         self.audit.append("ticket.received", "intake", {
-            "ticket_id": ticket.id, "ticket_sha256": ticket.sha256(), "requester": ticket.requester,
+            "ticket_id": ticket.id, "ticket_digest": ticket.content_digest(), "requester": ticket.requester,
             "affected_user": ticket.affected_user, "title": redact(ticket.title)[:200],
             "attachments": [a.name for a in ticket.attachments]})
         clean, flags = inspect_ticket(ticket)
@@ -111,7 +111,7 @@ class ITServiceAgent:
                 else:
                     actions.append(Action(pa.name, dict(pa.params), by_ref[pa.section_ref].citation(), pa.rationale))
         summary = redact(proposal.summary) if proposal else "Provider unavailable; routing to a human technician."
-        plan = Plan(ticket.id, ticket.sha256(), ticket.requester, ticket.affected_user, actions,
+        plan = Plan(ticket.id, ticket.content_digest(), ticket.requester, ticket.affected_user, actions,
                     [s.citation() for s in sections], summary, self.provider.name, self.clock.iso(),
                     flags, rejected, notes)
         self.audit.append("plan.proposed", "agent", {

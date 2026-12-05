@@ -24,7 +24,7 @@ def test_clean_log_verifies_and_is_chained(env):
     res = env.audit.verify()
     assert res.ok and res.entries >= 8
     es = env.audit.entries()
-    assert es[0]["prev_hash"] == "0" * 64
+    assert es[0]["prev_hash"] == "0" * 96
     assert all(es[i]["prev_hash"] == es[i - 1]["hash"] for i in range(1, len(es)))
     assert [e["seq"] for e in es] == list(range(1, len(es) + 1))
 
