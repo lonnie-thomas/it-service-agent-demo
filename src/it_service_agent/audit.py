@@ -1,9 +1,11 @@
-"""Tamper-evident audit log: append-only JSONL with a SHA-256 hash chain.
+"""Tamper-evident audit log: append-only JSONL with a SHA-384 hash chain.
 
 Each entry's hash covers the previous entry's hash plus its own canonical body, so editing,
 deleting, inserting, or reordering any earlier line breaks every later hash. Truncating the
 *tail* is only detectable against an external anchor (count + head hash) stored elsewhere
 (e.g. Azure Monitor / Sentinel, immutable blob storage), which `anchor()` produces.
+
+SHA-384 is the CNSA 2.0 / post-quantum-ready hash used across this demo (see PQC_MIGRATION.md).
 """
 from __future__ import annotations
 
@@ -14,9 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .util import Clock, canonical_json, sha256_hex
+from .util import DIGEST_HEX_LEN, Clock, canonical_json, digest_hex
 
-GENESIS = "0" * 64
+GENESIS = "0" * DIGEST_HEX_LEN
 
 
 class AuditError(RuntimeError):
@@ -32,7 +34,7 @@ class VerifyResult:
 
 
 def _entry_hash(prev_hash: str, body: dict[str, Any]) -> str:
-    return sha256_hex(prev_hash.encode() + canonical_json(body))
+    return digest_hex(prev_hash.encode() + canonical_json(body))
 
 
 class AuditLog:

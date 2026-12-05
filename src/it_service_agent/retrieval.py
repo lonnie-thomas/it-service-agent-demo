@@ -5,7 +5,7 @@ The ONLY place the agent may take actions from is a `## Remediation` section, us
 
     ACTION unlock_account user={affected_user}
 
-Runbook files are pinned by a SHA-256 manifest so a poisoned/modified runbook is rejected
+Runbook files are pinned by a SHA-384 manifest so a poisoned/modified runbook is rejected
 before it can influence a plan (see THREAT_MODEL.md, "runbook poisoning").
 """
 from __future__ import annotations
@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .models import Citation
-from .util import sha256_hex
+from .util import digest_hex
 
-MANIFEST_NAME = "MANIFEST.sha256"
+MANIFEST_NAME = "MANIFEST.sha384"
+LEGACY_MANIFEST_NAME = "MANIFEST.sha256"
 TITLE_RE = re.compile(r"^#\s+Runbook:\s*(?P<name>.+?)\s*\((?P<id>RB-[A-Z]+-\d+)\)\s*$")
 ACTION_RE = re.compile(r"^ACTION\s+(?P<name>[a-z_]+)(?P<args>(?:\s+[a-z_]+=\S+)*)\s*$")
 STOPWORDS = set("""a an the and or of to in on for with is are was were be been it this that these those from at by as
@@ -55,7 +56,7 @@ class Section:
     def citation(self, snippet_chars: int = 220) -> Citation:
         snippet = " ".join(self.text.split())[:snippet_chars]
         return Citation(self.file, self.runbook_id, self.heading, self.start_line, self.end_line,
-                        sha256_hex(self.text), snippet)
+                        digest_hex(self.text), snippet)
 
 
 def tokenize(text: str) -> list[str]:
@@ -72,9 +73,12 @@ def tokenize(text: str) -> list[str]:
 
 def write_manifest(directory: str | Path) -> Path:
     d = Path(directory)
-    lines = [f"{sha256_hex(p.read_bytes())}  {p.name}" for p in sorted(d.glob("*.md"))]
+    lines = [f"{digest_hex(p.read_bytes())}  {p.name}" for p in sorted(d.glob("*.md"))]
     out = d / MANIFEST_NAME
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    legacy = d / LEGACY_MANIFEST_NAME
+    if legacy.exists():
+        legacy.unlink()
     return out
 
 
@@ -82,6 +86,8 @@ def check_manifest(directory: str | Path) -> list[str]:
     d = Path(directory)
     mf = d / MANIFEST_NAME
     if not mf.exists():
+        if (d / LEGACY_MANIFEST_NAME).exists():
+            return [f"{MANIFEST_NAME} is missing (found legacy {LEGACY_MANIFEST_NAME}; re-pin with `make manifest`)"]
         return [f"{MANIFEST_NAME} is missing"]
     pinned = {}
     for line in mf.read_text(encoding="utf-8").splitlines():
@@ -93,7 +99,7 @@ def check_manifest(directory: str | Path) -> list[str]:
     for name, p in present.items():
         if name not in pinned:
             problems.append(f"{name}: not in manifest (unexpected runbook)")
-        elif sha256_hex(p.read_bytes()) != pinned[name]:
+        elif digest_hex(p.read_bytes()) != pinned[name]:
             problems.append(f"{name}: content hash does not match manifest (modified)")
     for name in pinned:
         if name not in present:

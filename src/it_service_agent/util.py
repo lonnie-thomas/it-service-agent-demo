@@ -1,4 +1,9 @@
-"""Small shared helpers: canonical JSON, hashing, and an injectable clock."""
+"""Small shared helpers: canonical JSON, hashing, and an injectable clock.
+
+Hashing uses SHA-384 (CNSA 2.0 / post-quantum-ready symmetric primitive). SHA-256 remains
+quantum-vulnerable only via Grover (roughly halved classical strength); CNSA 2.0 selects
+SHA-384/SHA-512 for federal systems. Digests are 96 hex characters.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -8,16 +13,25 @@ from typing import Any
 
 ISO_FMT = "%Y-%m-%dT%H:%M:%SZ"
 
+# CNSA 2.0 approved hash for integrity / HMAC. Hex length = 384/4 = 96.
+DIGEST_ALG = "sha384"
+DIGEST_HEX_LEN = 96
+
 
 def canonical_json(obj: Any) -> bytes:
     """Deterministic JSON encoding used for every hash and signature."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
 
 
-def sha256_hex(data: bytes | str) -> str:
+def digest_hex(data: bytes | str) -> str:
+    """SHA-384 hex digest used for plan digests, audit chains, and runbook pinning."""
     if isinstance(data, str):
         data = data.encode("utf-8")
-    return hashlib.sha256(data).hexdigest()
+    return hashlib.sha384(data).hexdigest()
+
+
+# Backward-compatible alias name used in older call sites / docs references.
+sha256_hex = digest_hex
 
 
 class Clock:
